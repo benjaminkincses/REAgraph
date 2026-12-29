@@ -200,3 +200,20 @@ def test_two_instances_share_entries(tmp_path):
     assert got["fragment"] == FRAGMENT
     assert got["meta"]["n"] == 1
     assert c2.stats()["entries"] == 1
+
+
+def test_local_cache_rejects_path_segments(tmp_path):
+    import pytest
+
+    backend = LocalCacheBackend(tmp_path / "cache")
+    for key in ("..escape", "...", "../escape", "a/b", "a\\b", ".", ".."):
+        with pytest.raises(ValueError):
+            backend._path(key)
+
+
+def test_local_cache_regular_opaque_keys_round_trip(tmp_path):
+    backend = LocalCacheBackend(tmp_path / "cache")
+    for key in ("a", "ab", "abcd", ".hidden", "f" * 64):
+        backend.put(key, b"value")
+        assert backend.get(key) == b"value"
+        assert backend._path(key).resolve().is_relative_to(backend.dir.resolve())
